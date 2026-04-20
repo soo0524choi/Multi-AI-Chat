@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#080c14">
+<title>AI Trinity</title>
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg:       #080c14;
+  --surf:     #0d1322;
+  --surf2:    #111827;
+  --border:   #1a2538;
+  --text:     #b8cce0;
+  --muted:    #3d5068;
+  --gpt:      #00d4a8;
+  --gem:      #5b8fff;
+  --cld:      #ff7f5b;
+  --gpt-dim:  rgba(0,212,168,.1);
+  --gem-dim:  rgba(91,143,255,.1);
+  --cld-dim:  rgba(255,127,91,.1);
+  --gpt-glow: rgba(0,212,168,.25);
+  --gem-glow: rgba(91,143,255,.25);
+  --cld-glow: rgba(255,127,91,.25);
+  --input-h:  120px;
+  --header-h: 54px;
+  --tab-h:    56px;
+  --radius:   14px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%; width: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+/* ── HEADER ── */
+header {
+  height: var(--header-h);
+  background: var(--surf);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 14px;
+  position: relative;
+  z-index: 10;
+}
+
+.logo-mark {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--gpt), var(--gem), var(--cld));
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .9rem; font-weight: 800; color: var(--bg);
+  flex-shrink: 0;
+}
+
+.logo-text {
+  font-size: 1rem; font-weight: 800;
+  letter-spacing: .04em;
+  background: linear-gradient(90deg, var(--gpt), var(--gem) 50%, var(--cld));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.logo-sub {
+  font-size: .7rem; color: var(--muted);
+  font-weight: 400; margin-left: 2px;
+  display: none; /* 넓은 화면에서만 표시 */
+}
+
+@media (min-width: 600px) { .logo-sub { display: block; } }
+
+.header-actions {
+  margin-left: auto;
+  display: flex; gap: 8px; align-items: center;
+}
+
+.hdr-btn {
+  background: none; border: 1px solid var(--border);
+  color: var(--muted); border-radius: 8px;
+  padding: 6px 14px; font-family: 'Outfit', sans-serif;
+  font-size: .75rem; font-weight: 600;
+  cursor: pointer; transition: all .2s;
+  display: flex; align-items: center; gap: 5px;
+}
+.hdr-btn:hover, .hdr-btn:active { border-color: var(--gem); color: var(--gem); }
+
+/* ── MAIN LAYOUT ── */
+.app-body {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--header-h));
+}
+
+/* ── LANDSCAPE: 3 panels ── */
+.panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  flex: 1;
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── PORTRAIT: tab view ── */
+@media (orientation: portrait) and (max-width: 900px) {
+  .panels {
+    grid-template-columns: 1fr;
+  }
+  .panel { display: none; }
+  .panel.active-tab { display: flex; }
+
+  .tab-bar { display: flex; }
+  .app-body { padding-bottom: env(safe-area-inset-bottom); }
+}
+
+/* ── TAB BAR (portrait only) ── */
+.tab-bar {
+  display: none;
+  height: var(--tab-h);
+  background: var(--surf);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+}
+
+.tab-item {
+  flex: 1; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; cursor: pointer;
+  border: none; background: none;
+  font-family: 'Outfit', sans-serif;
+  transition: all .2s;
+  padding: 6px 0;
+}
+.tab-item .t-icon {
+  width: 30px; height: 30px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 700;
+  transition: all .2s;
+}
+.tab-item .t-label { font-size: .65rem; font-weight: 600; color: var(--muted); transition: color .2s; }
+
+.tab-item.gpt .t-icon  { background: var(--gpt-dim); color: var(--gpt); }
+.tab-item.gem .t-icon  { background: var(--gem-dim); color: var(--gem); }
+.tab-item.cld .t-icon  { background: var(--cld-dim); color: var(--cld); }
+
+.tab-item.gpt.sel .t-label { color: var(--gpt); }
+.tab-item.gem.sel .t-label { color: var(--gem); }
+.tab-item.cld.sel .t-label { color: var(--cld); }
+.tab-item.sel .t-icon { transform: scale(1.1); }
+
+/* ── PANEL ── */
+.panel {
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.panel-hdr {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 16px 11px;
+  flex-shrink: 0;
+  position: relative;
+}
+.panel-hdr::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 1px;
+}
+
+.panel.gpt .panel-hdr::after { background: linear-gradient(90deg, var(--gpt), transparent); }
+.panel.gem .panel-hdr::after { background: linear-gradient(90deg, var(--gem), transparent); }
+.panel.cld .panel-hdr::after { background: linear-gradient(90deg, var(--cld), transparent); }
+
+.p-icon {
+  width: 30px; height: 30px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; font-weight: 800;
+  flex-shrink: 0;
+}
+.panel.gpt .p-icon { background: var(--gpt-dim); color: var(--gpt); }
+.panel.gem .p-icon { background: var(--gem-dim); color: var(--gem); }
+.panel.cld .p-icon { background: var(--cld-dim); color: var(--cld); }
+
+.p-name { font-size: .88rem; font-weight: 700; }
+.panel.gpt .p-name { color: var(--gpt); }
+.panel.gem .p-name { color: var(--gem); }
+.panel.cld .p-name { color: var(--cld); }
+
+.p-model { font-size: .65rem; color: var(--muted); margin-left: auto; font-family: 'DM Mono', monospace; }
+
+.open-btn {
+  background: none; border: 1px solid var(--border);
+  border-radius: 6px; padding: 4px 10px;
+  font-size: .68rem; font-family: 'Outfit', sans-serif;
+  font-weight: 600; cursor: pointer;
+  transition: all .2s;
+}
+.panel.gpt .open-btn { color: var(--gpt); border-color: rgba(0,212,168,.3); }
+.panel.gpt .open-btn:hover { background: var(--gpt-dim); }
+.panel.gem .open-btn { color: var(--gem); border-color: rgba(91,143,255,.3); }
+.panel.gem .open-btn:hover { background: var(--gem-dim); }
+.panel.cld .open-btn { color: var(--cld); border-color: rgba(255,127,91,.3); }
+.panel.cld .open-btn:hover { background: var(--cld-dim); }
+
+/* ── PANEL BODY ── */
+.panel-body {
+  flex: 1; overflow-y: auto;
+  padding: 14px 14px;
+  display: flex; flex-direction: column;
+  gap: 10px; min-height: 0;
+  scroll-behavior: smooth;
+}
+.panel-body::-webkit-scrollbar { width: 3px; }
+.panel-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+/* Empty state */
+.empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 24px;
+  animation: fadeUp .5s ease both;
+}
+.empty-icon {
+  width: 56px; height: 56px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; margin-bottom: 4px;
+}
+.panel.gpt .empty-icon { background: var(--gpt-dim); }
+.panel.gem .empty-icon { background: var(--gem-dim); }
+.panel.cld .empty-icon { background: var(--cld-dim); }
+.empty p { font-size: .78rem; color: var(--muted); line-height: 1.7; }
+.empty .action-hint {
+  font-size: .72rem; font-weight: 600;
+  padding: 6px 14px; border-radius: 20px;
+  cursor: pointer; transition: all .2s; border: none;
+  font-family: 'Outfit', sans-serif;
+}
+.panel.gpt .action-hint { background: var(--gpt-dim); color: var(--gpt); }
+.panel.gem .action-hint { background: var(--gem-dim); color: var(--gem); }
+.panel.cld .action-hint { background: var(--cld-dim); color: var(--cld); }
+
+/* Messages */
+.msg {
+  border-radius: 10px;
+  font-size: .8rem;
+  line-height: 1.65;
+  animation: fadeUp .3s ease both;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+@keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+.msg.q {
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  padding: 8px 12px;
+  font-family: 'DM Mono', monospace;
+  font-size: .73rem;
+  align-self: flex-end;
+  max-width: 85%;
+}
+.msg.sent {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  background: var(--surf);
+}
+.panel.gpt .msg.sent { border-left: 2px solid var(--gpt); }
+.panel.gem .msg.sent { border-left: 2px solid var(--gem); }
+.panel.cld .msg.sent { border-left: 2px solid var(--cld); }
+
+.msg.sent .sent-label {
+  font-size: .65rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em;
+  margin-bottom: 6px; display: flex; align-items: center; gap: 5px;
+}
+.panel.gpt .msg.sent .sent-label { color: var(--gpt); }
+.panel.gem .msg.sent .sent-label { color: var(--gem); }
+.panel.cld .msg.sent .sent-label { color: var(--cld); }
+
+.msg.sent .paste-tip {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: .72rem; color: var(--muted);
+  display: flex; align-items: center; gap: 6px;
+}
+.panel.gpt .msg.sent .paste-tip { background: var(--gpt-dim); }
+.panel.gem .msg.sent .paste-tip { background: var(--gem-dim); }
+.panel.cld .msg.sent .paste-tip { background: var(--cld-dim); }
+
+.msg.sent .q-text {
+  font-family: 'DM Mono', monospace;
+  font-size: .75rem; color: var(--text);
+}
+
+/* Status chip */
+.status-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 20px;
+  font-size: .65rem; font-weight: 700;
+}
+.status-chip.ok { background: rgba(34,197,94,.12); color: #22c55e; }
+.status-chip.wait { background: rgba(250,204,21,.1); color: #facc15; }
+
+/* ── INPUT SECTION ── */
+.input-section {
+  flex-shrink: 0;
+  background: var(--surf);
+  border-top: 1px solid var(--border);
+  padding: 12px 16px 14px;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+
+/* AI selector chips */
+.ai-chips {
+  display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;
+}
+.ai-chip {
+  display: flex; align-items: center; gap: 5px;
+  padding: 5px 12px; border-radius: 20px;
+  font-size: .72rem; font-weight: 700;
+  cursor: pointer; border: 1px solid var(--border);
+  transition: all .2s; background: none;
+  font-family: 'Outfit', sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+.ai-chip.gpt { color: var(--gpt); }
+.ai-chip.gpt.on { border-color: var(--gpt); background: var(--gpt-dim); }
+.ai-chip.gem { color: var(--gem); }
+.ai-chip.gem.on { border-color: var(--gem); background: var(--gem-dim); }
+.ai-chip.cld { color: var(--cld); }
+.ai-chip.cld.on { border-color: var(--cld); background: var(--cld-dim); }
+.ai-chip .chk { font-size: .7rem; }
+
+/* Input row */
+.input-row {
+  display: flex; gap: 10px; align-items: flex-end;
+}
+
+#q {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  font-family: 'Outfit', sans-serif;
+  font-size: .88rem;
+  padding: 11px 14px;
+  resize: none;
+  min-height: 52px;
+  max-height: 120px;
+  line-height: 1.5;
+  outline: none;
+  transition: border-color .25s;
+  -webkit-appearance: none;
+}
+#q:focus { border-color: var(--gem); }
+#q::placeholder { color: var(--muted); }
+
+#btn-send {
+  width: 52px; height: 52px; flex-shrink: 0;
+  border-radius: 12px; border: none;
+  background: linear-gradient(135deg, var(--gem), var(--gpt));
+  color: var(--bg); font-size: 1.1rem;
+  cursor: pointer; display: flex;
+  align-items: center; justify-content: center;
+  transition: transform .15s, opacity .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+#btn-send:active:not(:disabled) { transform: scale(.93); }
+#btn-send:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  bottom: calc(var(--input-h) + 16px + env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--surf2); border: 1px solid var(--border);
+  border-radius: 24px; padding: 10px 20px;
+  font-size: .78rem; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+  white-space: nowrap; opacity: 0;
+  transition: all .3s ease; z-index: 999;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+}
+.toast.show {
+  opacity: 1; transform: translateX(-50%) translateY(0);
+}
+.toast.ok { border-color: rgba(34,197,94,.3); color: #22c55e; }
+.toast.info { border-color: rgba(91,143,255,.3); color: var(--gem); }
+
+/* ── INSTALL BANNER ── */
+#install-banner {
+  display: none;
+  background: linear-gradient(135deg, rgba(91,143,255,.15), rgba(0,212,168,.1));
+  border-bottom: 1px solid rgba(91,143,255,.25);
+  padding: 9px 16px;
+  align-items: center; gap: 10px;
+  font-size: .75rem;
+}
+#install-banner p { flex: 1; color: var(--text); }
+#install-banner strong { color: var(--gem); }
+#btn-install {
+  background: var(--gem); color: var(--bg);
+  border: none; border-radius: 7px;
+  padding: 6px 14px; font-size: .73rem; font-weight: 700;
+  cursor: pointer; font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
+}
+#btn-dismiss-banner {
+  background: none; border: none; color: var(--muted);
+  cursor: pointer; font-size: 1.1rem; padding: 0 2px;
+}
+
+/* ── HELP MODAL ── */
+.modal-bg {
+  display: none; position: fixed; inset: 0;
+  background: rgba(8,12,20,.85); backdrop-filter: blur(8px);
+  z-index: 200; align-items: center; justify-content: center;
+  padding: 20px;
+}
+.modal-bg.open { display: flex; }
+.modal {
+  background: var(--surf);
+  border: 1px solid var(--border);
+  border-radius: 18px; padding: 28px 24px;
+  width: 100%; max-width: 480px;
+  animation: fadeUp .25s ease;
+}
+.modal h3 { font-size: 1rem; font-weight: 800; margin-bottom: 16px; }
+.step {
+  display: flex; gap: 12px; margin-bottom: 14px; align-items: flex-start;
+}
+.step-num {
+  width: 24px; height: 24px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--gem), var(--gpt));
+  color: var(--bg); font-size: .72rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.step-txt { font-size: .8rem; line-height: 1.6; color: var(--text); }
+.step-txt strong { color: var(--gem); }
+.modal-close {
+  width: 100%; margin-top: 20px;
+  background: linear-gradient(135deg, var(--gem), var(--gpt));
+  border: none; border-radius: 10px;
+  color: var(--bg); font-family: 'Outfit', sans-serif;
+  font-size: .85rem; font-weight: 700;
+  padding: 12px; cursor: pointer;
+}
+
+/* Background mesh */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 20% 50%, rgba(0,212,168,.04) 0%, transparent 70%),
+    radial-gradient(ellipse 60% 40% at 80% 50%, rgba(255,127,91,.04) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 60% at 50% 30%, rgba(91,143,255,.03) 0%, transparent 70%);
+}
+header, .panels, .input-section, .tab-bar { position: relative; z-index: 1; }
+</style>
+</head>
+<body>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <p><strong>홈 화면에 추가</strong>하면 앱처럼 사용할 수 있습니다</p>
+  <button id="btn-install">설치</button>
+  <button id="btn-dismiss-banner">✕</button>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-mark">⬡</div>
+  <div>
+    <div class="logo-text">AI Trinity</div>
+  </div>
+  <span class="logo-sub">ChatGPT · Gemini · Claude 동시 질문</span>
+  <div class="header-actions">
+    <button class="hdr-btn" onclick="openHelp()">사용법</button>
+    <button class="hdr-btn" onclick="openAll()">탭 모두 열기</button>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <!-- 3 PANELS -->
+  <div class="panels">
+
+    <!-- ChatGPT -->
+    <div class="panel gpt active-tab" id="panel-gpt">
+      <div class="panel-hdr">
+        <div class="p-icon">G</div>
+        <span class="p-name">ChatGPT</span>
+        <span class="p-model">gpt-4o</span>
+        <button class="open-btn" onclick="openSite('gpt')">탭 열기 ↗</button>
+      </div>
+      <div class="panel-body" id="body-gpt">
+        <div class="empty">
+          <div class="empty-icon">🤖</div>
+          <p>질문을 입력하면<br>ChatGPT 탭이 열리고<br>질문이 자동 복사됩니다</p>
+          <button class="action-hint" onclick="openSite('gpt')">탭 열기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gemini -->
+    <div class="panel gem" id="panel-gem">
+      <div class="panel-hdr">
+        <div class="p-icon">✦</div>
+        <span class="p-name">Gemini</span>
+        <span class="p-model">gemini-1.5-flash</span>
+        <button class="open-btn" onclick="openSite('gem')">탭 열기 ↗</button>
+      </div>
+      <div class="panel-body" id="body-gem">
+        <div class="empty">
+          <div class="empty-icon">✨</div>
+          <p>질문을 입력하면<br>Gemini 탭이 열리고<br>질문이 자동 복사됩니다</p>
+          <button class="action-hint" onclick="openSite('gem')">탭 열기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Claude -->
+    <div class="panel cld" id="panel-cld">
+      <div class="panel-hdr">
+        <div class="p-icon">◈</div>
+        <span class="p-name">Claude</span>
+        <span class="p-model">claude-sonnet-4</span>
+        <button class="open-btn" onclick="openSite('cld')">탭 열기 ↗</button>
+      </div>
+      <div class="panel-body" id="body-cld">
+        <div class="empty">
+          <div class="empty-icon">🔮</div>
+          <p>질문을 입력하면<br>Claude 탭이 열리고<br>질문이 자동 복사됩니다</p>
+          <button class="action-hint" onclick="openSite('cld')">탭 열기</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TAB BAR (portrait) -->
+  <div class="tab-bar">
+    <button class="tab-item gpt sel" id="tab-gpt" onclick="switchTab('gpt')">
+      <div class="t-icon">G</div>
+      <span class="t-label">ChatGPT</span>
+    </button>
+    <button class="tab-item gem" id="tab-gem" onclick="switchTab('gem')">
+      <div class="t-icon">✦</div>
+      <span class="t-label">Gemini</span>
+    </button>
+    <button class="tab-item cld" id="tab-cld" onclick="switchTab('cld')">
+      <div class="t-icon">◈</div>
+      <span class="t-label">Claude</span>
+    </button>
+  </div>
+
+  <!-- INPUT SECTION -->
+  <div class="input-section">
+    <div class="ai-chips">
+      <button class="ai-chip gpt on" id="chip-gpt" onclick="toggleChip('gpt')">
+        <span class="chk">✓</span> ChatGPT
+      </button>
+      <button class="ai-chip gem on" id="chip-gem" onclick="toggleChip('gem')">
+        <span class="chk">✓</span> Gemini
+      </button>
+      <button class="ai-chip cld on" id="chip-cld" onclick="toggleChip('cld')">
+        <span class="chk">✓</span> Claude
+      </button>
+    </div>
+    <div class="input-row">
+      <textarea id="q" placeholder="질문을 입력하세요..." rows="2"></textarea>
+      <button id="btn-send" onclick="send()">▶</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- HELP MODAL -->
+<div class="modal-bg" id="help-modal">
+  <div class="modal">
+    <h3>📱 사용 방법</h3>
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-txt"><strong>탭 모두 열기</strong> 버튼으로 ChatGPT · Gemini · Claude를 미리 열고 각 사이트에 로그인하세요</div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-txt">하단에 질문을 입력하고 <strong>▶ 전송</strong>하면 질문이 <strong>클립보드에 복사</strong>되고 각 AI 탭이 열립니다</div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-txt">각 탭에서 입력창을 <strong>길게 누르고 붙여넣기</strong>하면 완료! (일부 기기는 자동 붙여넣기)</div>
+    </div>
+    <div class="step">
+      <div class="step-num">4</div>
+      <div class="step-txt">갤럭시 탭 <strong>멀티 윈도우</strong> 기능과 함께 쓰면 한 화면에서 결과를 비교할 수 있어요</div>
+    </div>
+    <button class="modal-close" onclick="closeHelp()">확인</button>
+  </div>
+</div>
+
+<script>
+// ── 상태 ──
+const AI = {
+  gpt: { name: 'ChatGPT', url: 'https://chatgpt.com/', color: 'gpt' },
+  gem: { name: 'Gemini',  url: 'https://gemini.google.com/', color: 'gem' },
+  cld: { name: 'Claude',  url: 'https://claude.ai/', color: 'cld' }
+};
+
+const selected = { gpt: true, gem: true, cld: true };
+let currentTab = 'gpt';
+let deferredInstall = null;
+
+// ── PWA 설치 ──
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+
+document.getElementById('btn-install').addEventListener('click', async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  const { outcome } = await deferredInstall.userChoice;
+  if (outcome === 'accepted') {
+    document.getElementById('install-banner').style.display = 'none';
+  }
+  deferredInstall = null;
+});
+
+document.getElementById('btn-dismiss-banner').addEventListener('click', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+// ── 서비스 워커 ──
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ── 탭 전환 (세로 모드) ──
+function switchTab(key) {
+  currentTab = key;
+  ['gpt','gem','cld'].forEach(k => {
+    const panel = document.getElementById(`panel-${k}`);
+    const tab   = document.getElementById(`tab-${k}`);
+    if (k === key) {
+      panel.classList.add('active-tab');
+      tab.classList.add('sel');
+    } else {
+      panel.classList.remove('active-tab');
+      tab.classList.remove('sel');
+    }
+  });
+}
+
+// ── AI 칩 토글 ──
+function toggleChip(key) {
+  selected[key] = !selected[key];
+  const chip = document.getElementById(`chip-${key}`);
+  chip.classList.toggle('on', selected[key]);
+  chip.querySelector('.chk').textContent = selected[key] ? '✓' : '○';
+}
+
+// ── 탭 열기 ──
+function openSite(key) {
+  window.open(AI[key].url, `ai-${key}`);
+}
+
+function openAll() {
+  Object.keys(AI).forEach(k => openSite(k));
+  showToast('info', '🔗 세 AI 탭을 모두 열었습니다');
+}
+
+// ── 전송 ──
+async function send() {
+  const text = document.getElementById('q').value.trim();
+  if (!text) { document.getElementById('q').focus(); return; }
+
+  const targets = Object.keys(selected).filter(k => selected[k]);
+  if (targets.length === 0) {
+    showToast('info', '⚠ 최소 하나의 AI를 선택하세요');
+    return;
+  }
+
+  // 클립보드 복사
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch (e) {
+    // 클립보드 권한 없을 시 fallback
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); copied = true; } catch(e2) {}
+    document.body.removeChild(ta);
+  }
+
+  // 각 AI에 메시지 추가 + 탭 열기
+  targets.forEach(key => {
+    addMsg(key, text);
+    openSite(key);
+  });
+
+  // 입력창 초기화
+  document.getElementById('q').value = '';
+  autoResize();
+
+  // 토스트
+  if (copied) {
+    showToast('ok', `✓ 클립보드 복사 완료! ${targets.length}개 탭에 붙여넣기 하세요`);
+  } else {
+    showToast('info', '탭을 열었습니다 — 직접 붙여넣기 하세요');
+  }
+}
+
+// ── 패널에 메시지 추가 ──
+function addMsg(key, text) {
+  const body = document.getElementById(`body-${key}`);
+  // 빈 상태 제거
+  const empty = body.querySelector('.empty');
+  if (empty) empty.remove();
+
+  // Q 버블
+  const q = document.createElement('div');
+  q.className = 'msg q';
+  q.textContent = text.length > 120 ? text.slice(0, 120) + '…' : text;
+  body.appendChild(q);
+
+  // 전송 완료 카드
+  const card = document.createElement('div');
+  card.className = 'msg sent';
+  const label = document.createElement('div');
+  label.className = 'sent-label';
+  label.innerHTML = `<span class="status-chip ok">✓ 탭 열림</span> ${AI[key].name}에 전송`;
+  const qtxt = document.createElement('div');
+  qtxt.className = 'q-text';
+  qtxt.textContent = text.length > 80 ? text.slice(0, 80) + '…' : text;
+  const tip = document.createElement('div');
+  tip.className = 'paste-tip';
+  tip.innerHTML = `📋 입력창을 <strong>길게 눌러 붙여넣기</strong>하세요`;
+  card.appendChild(label);
+  card.appendChild(qtxt);
+  card.appendChild(tip);
+  body.appendChild(card);
+
+  body.scrollTop = body.scrollHeight;
+}
+
+// ── 텍스트 영역 자동 리사이즈 ──
+const qEl = document.getElementById('q');
+function autoResize() {
+  qEl.style.height = 'auto';
+  qEl.style.height = Math.min(qEl.scrollHeight, 120) + 'px';
+}
+qEl.addEventListener('input', autoResize);
+
+// Enter 전송
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 768) {
+    e.preventDefault();
+    send();
+  }
+});
+
+// ── 토스트 ──
+let toastTimer;
+function showToast(type, msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.classList.remove('show'); }, 3000);
+}
+
+// ── 도움말 ──
+function openHelp() { document.getElementById('help-modal').classList.add('open'); }
+function closeHelp() { document.getElementById('help-modal').classList.remove('open'); }
+
+// 모달 배경 클릭으로 닫기
+document.getElementById('help-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeHelp();
+});
+
+// ── 가로/세로 감지 ──
+function handleOrientation() {
+  const isPortrait = window.innerHeight > window.innerWidth;
+  // 기본 패널 표시 처리는 CSS가 담당
+  if (!isPortrait) {
+    // 가로 모드: 모든 패널 보이게
+    ['gpt','gem','cld'].forEach(k => {
+      document.getElementById(`panel-${k}`).style.display = '';
+    });
+  }
+}
+window.addEventListener('resize', handleOrientation);
+handleOrientation();
+
+// ── 히스토리 복원 ──
+// (localStorage에 저장된 내용 없으면 그냥 시작)
+</script>
+</body>
+</html>
